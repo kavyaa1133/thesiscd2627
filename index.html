@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dancing Dots</title>
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://use.typekit.net/wms6upj.css">
+<style>
+html,body{margin:0;height:100%;background:#100406;overflow:hidden}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.fx{position:fixed;inset:0;pointer-events:none}
+#grain{inset:-50%;width:200%;height:200%;mix-blend-mode:overlay;opacity:.5;animation:g .8s steps(1) infinite}
+@keyframes g{0%{transform:translate(0,0)}20%{transform:translate(-7%,5%)}40%{transform:translate(6%,-8%)}60%{transform:translate(-4%,-3%)}80%{transform:translate(8%,7%)}}
+#scan{background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);opacity:.45}
+#vig{background:radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(16,4,6,.85) 100%)}
+#hint{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);font-family:"acumin-pro",sans-serif;font-weight:100;font-style:normal;text-transform:uppercase;font-size:1.15rem;letter-spacing:.5em;padding-left:.5em;white-space:nowrap;color:#eadfc4;
+ pointer-events:none;opacity:.6;animation:h 3s ease-in-out infinite;transition:opacity 1.2s}
+@keyframes h{50%{opacity:.25}}
+#hint.off{opacity:0;animation:none}
+
+.ui,#panel{font-family:"acumin-pro",sans-serif;font-weight:100;font-style:normal;text-transform:uppercase;letter-spacing:.08em;color:#eadfc4}
+.ui{position:fixed;z-index:20;transition:opacity .5s}
+body.drawing .ui{opacity:.18}
+button{font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer}
+b,strong{font-weight:100}
+#info{top:20px;left:22px;width:38px;height:38px;border-radius:50%;border:1px solid #eadfc4;background:transparent;font-size:1.2rem;line-height:1;padding:0;text-transform:none}
+#info:hover{background:#eadfc4;color:#100406}
+#snd{left:22px;bottom:22px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+#sndbtn{border:1px solid #eadfc4;background:#100406;padding:9px 15px;font-size:.82rem;letter-spacing:.22em}
+#sndbtn:hover{background:#eadfc4;color:#100406}
+.sp{display:none;flex-direction:column;gap:8px;padding:16px;border:1px solid #eadfc4;background:#100406;width:290px;order:-1}
+#snd.open .sp{display:flex}
+.lbl{font-size:.72rem;letter-spacing:.26em;opacity:.75;margin-top:6px}
+.chip{border:1px solid #eadfc4;background:transparent;padding:7px 12px;font-size:.85rem}
+.chip.on{background:#eadfc4;color:#100406}
+.inst{display:flex;align-items:center;gap:10px;width:100%;border:1px solid rgba(234,223,196,.4);background:transparent;padding:9px 10px;text-align:left;opacity:.5}
+.inst.on{opacity:1;border-color:#eadfc4}
+.inst i{flex:none;width:10px;height:10px;border-radius:50%;border:1px solid #eadfc4}
+.inst.on i{background:#eadfc4}
+.inst b{font-size:.95rem;letter-spacing:.14em}
+.inst span{margin-left:auto;font-size:.74rem;opacity:.8}
+#panel{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(16,4,6,.93)}
+#panel.open{display:flex}
+.card{position:relative;width:min(700px,90vw);max-height:86vh;overflow:auto;padding:2.2rem 2.4rem;border:1px solid #eadfc4;background:#100406}
+#close{position:absolute;top:10px;right:14px;border:0;background:none;font-size:1.8rem;line-height:1}
+.tabs{display:flex;gap:1.6rem;margin-bottom:1.4rem;border-bottom:1px solid rgba(234,223,196,.35)}
+.tabbtn{border:0;background:none;padding:0 0 .7rem;font-size:.85rem;letter-spacing:.26em;opacity:.55;border-bottom:2px solid transparent}
+.tabbtn.on{opacity:1;border-color:#eadfc4}
+.page{display:none;line-height:1.8;font-size:1.02rem}
+.page.on{display:block}
+.page h2{font-weight:100;font-size:2.3rem;letter-spacing:.1em;line-height:1.15;margin:0 0 .5rem}
+.page h3{font-weight:100;font-size:.82rem;letter-spacing:.28em;margin:1.6rem 0 .3rem;opacity:.8}
+.page p{margin:.6rem 0}
+.page .kick{font-size:.78rem;letter-spacing:.28em;opacity:.7}
+.page blockquote{margin:1.4rem 0;padding:0;font-size:1.35rem;line-height:1.5}
+.page ol{padding-left:1.3rem;margin:.8rem 0}.page li{margin:.8rem 0}
+.page .cr{font-size:.85rem;opacity:.7}
+kbd{border:1px solid rgba(234,223,196,.55);padding:0 6px;font:inherit;font-size:.9em}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="scan" class="fx"></div><div id="vig" class="fx"></div><div id="grain" class="fx"></div>
+<div id="hint">start drawing</div>
+<button id="info" class="ui" aria-label="About and how to">i</button>
+<div id="panel" role="dialog" aria-label="About Dancing Dots">
+ <div class="card">
+  <button id="close" aria-label="Close">&times;</button>
+  <div class="tabs"><button class="tabbtn on" data-tab="about">about</button><button class="tabbtn" data-tab="how">how to</button></div>
+  <section class="page on" id="pg-about">
+   <h2>Dancing Dots</h2>
+   <p class="kick">Thesis 1 &middot; Prototype 2</p>
+   <p>Dancing Dots explores how two traditional Indian art forms - Bandhani and classical dance; can break apart and come together to create a new experience.</p>
+   <p>Through the interaction, Bandhani&rsquo;s dots transform into a dancer, bringing together the visual language of traditional craft and the movement of classical dance. It explores how cultural traditions can be reinterpreted, reimagined and kept alive through creation.</p>
+   <p><b>The key idea:</b> two traditional forms break out of their original structures and recreate each other through pattern, movement and rhythm.</p>
+   <blockquote>How do traditions stay alive when they are continually recreated by the people who carry them?</blockquote>
+   <h3>Reading the piece</h3>
+   <p>Bandhani takes its name from the Sanskrit <i>bandh</i>, &ldquo;to tie.&rdquo; The cloth is bound into thousands of tiny knots before it is dyed, and each dot is a spot the colour never reached. Here the grid is that cloth, and your hand unties it. The dots you free become a dancer; the empty knots left behind show what it takes to make her.</p>
+   <p>Classical dance, set out in the Natyashastra, was nearly lost to colonial-era campaigns and bans, and was rebuilt from texts, temple sculpture and the memory of those who carried it. She exists only while someone keeps making her. Draw again, and she returns to the cloth.</p>
+   <h3>Sound</h3>
+   <p>Tanpura, tabla (in teental, 16-beat cycle), bansuri and sitar are built-in.</p>
+  </section>
+  <section class="page" id="pg-how">
+   <h2>How to move through it</h2>
+   <ol>
+    <li><b>Draw.</b> Press and drag anywhere on the cloth. Your line is carved out of the knots, and the freed dots follow your hand. A single tap draws a ring.</li>
+    <li><b>Let go.</b> A dancer forms where you drew, as large as your drawing. She arrives on the next downbeat.</li>
+    <li><b>Make her dance.</b> Run your cursor through her body. The quicker you move across her pose, the more she dances and the faster the rhythm becomes. Step away, and the beat settles back.</li>
+    <li><b>Play the screen.</b> The screen is eight rows. High up gives higher, brighter beats; low down gives deeper, softer ones. The meter on the right shows your row.</li>
+    <li><b>Choose your sound.</b> Open <i>&#9834; sound</i> (bottom left) to switch each instrument on or off, or silence the music.</li>
+    <li><b>Draw again.</b> She dissolves back into the cloth and a new dancer is born. Leave her alone for a while and she folds back on her own.</li>
+   </ol>
+   <p class="cr"><kbd>M</kbd> mute &nbsp;&middot;&nbsp; <kbd>Esc</kbd> close this window &nbsp;&middot;&nbsp; <kbd>Cmd</kbd> + <kbd>R</kbd> return to the home page (<kbd>Ctrl</kbd> + <kbd>R</kbd> on Windows). Best experienced on a laptop, full screen, with sound on.</p>
+  </section>
+ </div>
+</div>
+<div id="snd" class="ui">
+ <button id="sndbtn" aria-label="Sound settings">&#9834; sound</button>
+ <div class="sp">
+  <button id="master" class="chip on">music on</button>
+  <div class="lbl">instruments</div>
+  <button class="inst on" data-inst="tanpura"><i></i><b>Tanpura</b><span>drone &middot; strings</span></button>
+  <button class="inst on" data-inst="tabla"><i></i><b>Tabla</b><span>rhythm &middot; drums</span></button>
+  <button class="inst on" data-inst="bansuri"><i></i><b>Bansuri</b><span>melody &middot; flute</span></button>
+  <button class="inst on" data-inst="sitar"><i></i><b>Sitar</b><span>notes you draw</span></button>
+ </div>
+</div>
+<script src="window.js"></script>
+<script>
+/* THE IDEA
+   The cloth is a grid of tied knots (bandhani = "to tie"). Every dot belongs to a knot.
+   Your hand unties them: draw a line and it is carved out of the cloth, leaving empty knots behind.
+   The freed dots dance into a dancer. Draw again and she dissolves back into the cloth.
+   The dancer is born on the downbeat (sam). The rhythm only quickens while the cursor runs through her pose, and the height on screen sets how high and how intense the beats are. */
+
+/* ---------- palette: dark warm tones threaded with the nine Navratri colours ---------- */
+const PAL=[[110,18,32],[179,18,31],[200,52,28],[232,116,26],[240,184,28],[234,223,196],[139,133,128],[47,125,60],[14,124,134],[31,63,160],[106,44,145],[168,32,90]];
+const LUT=[];for(let i=0;i<256;i++){const q=i/256*PAL.length,j=Math.floor(q),a=PAL[j%PAL.length],b=PAL[(j+1)%PAL.length],f=q-j;LUT.push('rgb('+a.map((v,k)=>(v+(b[k]-v)*f)|0)+')')}
+const IVORY='#eadfc4',BG='#100406';
+const col=u=>LUT[(((u%1)+1)%1*256)|0];
+
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),hint=document.getElementById('hint');
+const tc=document.createElement('canvas'),tctx=tc.getContext('2d'),gc=document.createElement('canvas'); // tc = dots layer (smears), gc = the cloth
+const sm=x=>{x=x<0?0:x>1?1:x;return x*x*(3-2*x)};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hash=(a,b)=>{const s=Math.sin(a*12.9898+b*78.233)*43758.5453;return s-Math.floor(s)};
+let W,H,DPR,N,SC,cx,cy,rM,X,Y,VX,VY,GX,GY,LA,LD,TX,TY,DL,R,PH,OM,W2,HU,CL,SD,HM,RB,G,S;
+const mouse={x:-9e9,y:-9e9,down:false};
+let mode='title',mt=0,t=0,last=0,act=0,danceE=0,overN=0,playing=false,lvl=.5,lvlS=.5,rip0=-9,fsP=0,spinV=0,form=-1,stroke=[],strokeN=0,bbox=null,cstep=0;
+
+(()=>{const c=document.createElement('canvas');c.width=c.height=220;const x=c.getContext('2d'),d=x.createImageData(220,220);
+for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255|0;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}
+x.putImageData(d,0,0);document.getElementById('grain').style.background='url('+c.toDataURL()+')'})();
+
+function placeHint(under,fs){ // under the title on the front page; small and low when it returns later
+  hint.classList.remove('off');
+  if(under){hint.style.top=((H*.47+fs*.6)/DPR)+'px';hint.style.bottom='auto';hint.style.fontSize=Math.max(22,fs/DPR*.17)+'px'}
+  else{hint.style.top='auto';hint.style.bottom='6vh';hint.style.fontSize='1.15rem'}
+}
+function layout(){
+  DPR=Math.min(devicePixelRatio||1,1.5);W=tc.width=gc.width=cv.width=innerWidth*DPR;H=tc.height=gc.height=cv.height=innerHeight*DPR;cx=W/2;cy=H/2;
+  SC=Math.min(W,H)/900;rM=Math.min(W,H)*.55;
+  const sp=Math.sqrt(W*H/3200),g=[];let row=0;
+  for(let y=sp/2;y<H;y+=sp*.866,row++)for(let x=(row%2?sp:sp/2);x<W;x+=sp)g.push([x,y,Math.hypot(x-cx,y-cy)]);
+  g.sort((a,b)=>a[2]-b[2]);g.length=N=Math.min(3200,g.length);
+  const F=()=>new Float32Array(N);
+  X=F();Y=F();VX=F();VY=F();GX=F();GY=F();LA=F();LD=F();TX=F();TY=F();DL=F();R=F();PH=F();OM=F();W2=F();HU=F();CL=F();SD=F();HM=F();RB=F();G=new Uint8Array(N);S=new Uint8Array(N);
+  const g2=gc.getContext('2d');g2.strokeStyle=IVORY;g2.globalAlpha=.32;g2.lineWidth=1*SC;g2.beginPath(); // the cloth: every knot is a ring
+  for(let i=0;i<N;i++){const x=g[i][0],y=g[i][1];GX[i]=X[i]=x;GY[i]=Y[i]=y;LA[i]=Math.atan2(y-cy,x-cx);LD[i]=g[i][2];HM[i]=1;
+    R[i]=(1.2+Math.random()*1.4)*SC;PH[i]=Math.random()*6.283;OM[i]=1.2+Math.random()*2.6;W2[i]=(1+Math.random()*3)*SC;HU[i]=Math.random()*2-1;
+    g2.moveTo(x+4.4*SC,y);g2.arc(x,y,4.4*SC,0,6.2832)}
+  g2.stroke();
+  mode='title';mt=0;stroke=[];strokeN=0;buildTitle();
+}
+
+/* rank-match dots to target points so the flow into a shape is coherent rather than tangled */
+function rank(ids,tp,cs,salt){
+  const sw=W/18,key=(x,y)=>Math.floor(x/sw)*1e7+y;
+  ids.sort((a,b)=>key(X[a],Y[a])-key(X[b],Y[b]));tp.sort((a,b)=>key(a[0],a[1])-key(b[0],b[1]));
+  ids.forEach((d,r)=>{TX[d]=tp[r][0];TY[d]=tp[r][1];CL[d]=hash(Math.floor(tp[r][0]/cs)+salt*7,Math.floor(tp[r][1]/cs))}); // clusters of one colour, like tied bandhani motifs
+}
+
+/* front page: the title is made of the cloth's own dots */
+function buildTitle(){
+  const run=()=>{
+    const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),txt='dancing dots',face='"Rozha One",Georgia,serif';
+    x.font='100px '+face;const fs=Math.min(100*W*.84/x.measureText(txt).width,H*.34);
+    x.font=fs+'px '+face;x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.fillText(txt,W/2,H*.47);placeHint(true,fs);
+    const y0=Math.max(0,Math.floor(H*.47-fs)),hh=Math.min(H-y0,Math.ceil(fs*2)),d=x.getImageData(0,y0,W,hh).data,pts=[];
+    for(let y=0;y<hh;y+=2)for(let xx=0;xx<W;xx+=2)if(d[(y*W+xx)*4+3]>128)pts.push([xx,y+y0]);
+    for(let i=pts.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[pts[i],pts[j]]=[pts[j],pts[i]]}
+    const tp=[];for(let i=0;i<N;i++){const p=pts[i%pts.length];tp.push([p[0]+(i>=pts.length?Math.random()*3-1.5:0),p[1]])}
+    if(mode==='title')rank([...Array(N).keys()],tp,30*SC,1);
+  };
+  (document.fonts&&document.fonts.load?document.fonts.load('100px "Rozha One"').catch(()=>{}):Promise.resolve()).then(run);
+}
+
+/* drawing: each point of the stroke unties the nearest knots, so the line is carved out of the cloth as you draw */
+function addPt(x,y){
+  if(strokeN>1500)return;
+  stroke.push({x,y});const seg=Math.floor(stroke.length/9);
+  for(let c=0;c<3;c++){
+    let b=-1,bd=1e18;
+    for(let i=0;i<N;i++){if(S[i])continue;const d=(X[i]-x)**2+(Y[i]-y)**2;if(d<bd){bd=d;b=i}}
+    if(b<0)return;S[b]=1;SD[b]=1;HM[b]=0;strokeN++;TX[b]=x+(Math.random()-.5)*7*SC;TY[b]=y+(Math.random()-.5)*7*SC;CL[b]=hash(seg,5);
+  }
+}
+function drawNote(x,y){ // drawing plays the melody: one note per beat, snapped to the tabla
+  if(!AC||AC.state!=='running')return;const n=AC.currentTime;if(n<nextDraw)return;
+  const tq=nextT>n+.03?nextT:nextT+matra;nextDraw=tq+matra*.9;
+  const deg=clamp(Math.floor((1-y/H)*10),0,9);pluck(SA*2*Math.pow(2,SCALE[deg]/12),tq,.1,out.sitar);fq.push({t:tq,x,y,deg});
+}
+function endDance(){ // drawing again closes the dance with a quick three-stroke tihai
+  if(!AC||AC.state!=='running')return;const n=AC.currentTime+.04;[0,.13,.26].forEach((d,k)=>tabla('Dha',n+d,k===1?.7:.9));
+}
+function goHome(){ // back to the front page: the dancer dissolves and the dots spell the title again
+  const was=mode==='gather'||mode==='hold';
+  panel.classList.remove('open');
+  mode='title';mt=0;stroke=[];strokeN=0;S.fill(0);G.fill(0);danceE=0;form=-1;playing=false;mouse.down=false;spinV=was?1:.4;
+  document.body.classList.remove('drawing');if(was)endDance();buildTitle();
+}
+function beginStroke(){
+  const wasDancer=mode==='gather'||mode==='hold';
+  mode='draw';mt=0;stroke=[];strokeN=0;S.fill(0);G.fill(0);spinV=wasDancer?1:.3;danceE=0;hint.classList.add('off');if(wasDancer)endDance();
+}
+function endStroke(){
+  let L=0;for(let k=1;k<stroke.length;k++)L+=Math.hypot(stroke[k].x-stroke[k-1].x,stroke[k].y-stroke[k-1].y);
+  if(stroke.length<4||L<60*SC){ // a tap draws a ring: a bindi, a mandala seed
+    const c=stroke.length?stroke[0]:{x:Math.max(mouse.x,0),y:Math.max(mouse.y,0)};
+    for(let k=0;k<30;k++){const a=k/30*6.2832;addPt(c.x+Math.cos(a)*60*SC,c.y+Math.sin(a)*60*SC)}
+  }
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;stroke.forEach(p=>{x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)});
+  bbox={cx:(x0+x1)/2,cy:(y0+y1)/2,w:x1-x0,h:y1-y0};mode='stroke';mt=0;rip0=t;
+}
+
+/* the drawing decides where the dancer appears and how large she is */
+function place(ids,f,hgt,ox,oy,fit){
+  const F=FORMS[f];let mx=0;for(let j=0;j<F.length;j+=2)mx=Math.max(mx,Math.abs(F[j]));
+  let s=hgt/1000;if(fit)s=Math.min(s,W*.47/mx);
+  let px=ox,py=oy;if(fit){px=clamp(ox,mx*s+10,W-mx*s-10);py=H<1000*s+20?cy:clamp(oy,500*s+10,H-500*s-10)}
+  const tp=[];for(let j=0;j<ids.length;j++)tp.push([px+F[2*j]*s,py+F[2*j+1]*s]);
+  rank(ids,tp,34*SC*(fit?1:1.9),f);
+}
+function startGather(){ // she is born on sam, the first beat of the cycle
+  form=(form+1)%FORMS.length;mode='gather';mt=0;rip0=t;danceE=0;
+  const a=[],b=[];for(let i=0;i<N;i++){G[i]=Math.random()<.3?1:0;(G[i]?b:a).push(i);DL[i]=Math.random();S[i]=0}
+  const hgt=clamp(Math.max(bbox.h,bbox.w*1.3)*1.15,H*.5,H*.9);
+  place(a,form,hgt,bbox.cx,bbox.cy,true);
+  place(b,(form+1)%FORMS.length,H*.84*1.9,cx+(form%2?-1:1)*W*.2,cy+H*.05,false); // giant ghost of the next dancer
+}
+
+/* ---------- sound: tanpura drone, teental tabla, bansuri line, sitar notes; all synthesised, each on its own switch ---------- */
+let AC,master,bus,out,noiseBuf,wave,eng=0,bq=[],lb=[0,0,0],fq=[],nextT=0,beat0=0,samT=0,nextDraw=0,mi=0,pluckT=0,pk=0,lastSemi=4,li=2,SCALE=[0,2,4,7,9,12,14,16,19,21];
+const SA=146.83,STR=[110,SA,SA,SA/2];let matra=.3;
+const snd={master:true,tanpura:true,tabla:true,bansuri:true,sitar:true};
+const BOLS=['Dha','Dhin','Dhin','Dha','Dha','Dhin','Dhin','Dha','Dha','Tin','Tin','Ta','Ta','Dhin','Dhin','Dha'];
+const pitchF=()=>Math.pow(2,(lvlS-.5)*1.3); // high on the screen = higher-pitched, brighter beats
+function applySound(){
+  if(!AC)return;const n=AC.currentTime;master.gain.setTargetAtTime(snd.master?.85:0,n,.15);
+  ['tanpura','tabla','bansuri','sitar'].forEach(k=>out[k].gain.setTargetAtTime(snd[k]?1:0,n,.08));
+}
+function env(g,t0,a,d,v){g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+a);g.gain.exponentialRampToValueAtTime(.0001,t0+a+d)}
+function initAudio(){
+  if(AC)return;
+  AC=new(window.AudioContext||window.webkitAudioContext)();
+  master=AC.createGain();master.gain.value=0;master.connect(AC.destination);
+  const L=AC.sampleRate*3,ir=AC.createBuffer(2,L,AC.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3)}
+  const rv=AC.createConvolver();rv.buffer=ir;const rg=AC.createGain();rg.gain.value=.4;rv.connect(rg);rg.connect(master);
+  bus=AC.createGain();bus.connect(master);bus.connect(rv);
+  out={};['tanpura','tabla','bansuri','sitar'].forEach(k=>{const g=AC.createGain();g.gain.value=snd[k]?1:0;g.connect(bus);out[k]=g});
+  noiseBuf=AC.createBuffer(1,AC.sampleRate*.3,AC.sampleRate);const nd=noiseBuf.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+  const re=new Float32Array(30),im=new Float32Array(30);for(let n=1;n<30;n++)re[n]=1/Math.pow(n,.9);
+  wave=AC.createPeriodicWave(im,re);
+  master.gain.setTargetAtTime(snd.master?.85:0,AC.currentTime+.05,1.2);
+  nextT=pluckT=beat0=samT=AC.currentTime+.2;setInterval(sched,60);
+}
+function pluck(f,t0,v,d){ // tanpura strings by default; the sitar passes its own output
+  const o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain(),lp=AC.createBiquadFilter();
+  o.setPeriodicWave(wave);o2.setPeriodicWave(wave);o.frequency.value=f;o2.frequency.value=f*1.0035;
+  lp.type='lowpass';lp.frequency.setValueAtTime(3200,t0);lp.frequency.exponentialRampToValueAtTime(500,t0+4);
+  env(g,t0,.012,5,v||.11);o.connect(lp);o2.connect(lp);lp.connect(g);g.connect(d||out.tanpura);o.start(t0);o2.start(t0);o.stop(t0+5.2);o2.stop(t0+5.2);
+}
+function tone(f,t0,d,v,drop){
+  const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(f*(drop||1),t0);o.frequency.exponentialRampToValueAtTime(f,t0+.06);
+  env(g,t0,.003,d,v);o.connect(g);g.connect(out.tabla);o.start(t0);o.stop(t0+d+.05);
+}
+function click(t0,v,hz){
+  const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noiseBuf;b.type='bandpass';b.frequency.value=hz;b.Q.value=2;
+  env(g,t0,.001,.05,v);s.connect(b);b.connect(g);g.connect(out.tabla);s.start(t0);s.stop(t0+.1);
+}
+function tabla(b,t0,v){ // pitch follows how high you are on the screen, loudness too
+  const pf=pitchF();v*=.55+.6*lvlS;
+  if(b==='Dha'||b==='Dhin'){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150*pf,t0);o.frequency.exponentialRampToValueAtTime(72*pf,t0+.3);env(g,t0,.004,.5,v*(b==='Dha'?1:.7));o.connect(g);g.connect(out.tabla);o.start(t0);o.stop(t0+.6)}
+  const f=({Dha:330,Dhin:292,Tin:440,Ta:392}[b])*pf;tone(f,t0,.22,v*.5,1.05);tone(f*2.01,t0,.08,v*.2);click(t0,v*.8,2800*pf);
+}
+function bansuri(f,t0,v){
+  const o=AC.createOscillator(),lfo=AC.createOscillator(),lg=AC.createGain(),g=AC.createGain();
+  o.type='triangle';o.frequency.setValueAtTime(SA*2*Math.pow(2,lastSemi/12),t0);o.frequency.exponentialRampToValueAtTime(f,t0+.12);
+  lfo.frequency.value=5.2;lg.gain.value=f*.012;lfo.connect(lg);lg.connect(o.frequency);env(g,t0,.1,1.3,v);
+  o.connect(g);g.connect(out.bansuri);o.start(t0);lfo.start(t0);o.stop(t0+1.5);lfo.stop(t0+1.5);
+}
+const stage=()=>danceE<.2?0:danceE<.45?1:danceE<.7?2:3; // the rhythm deepens only as you dance her
+function sched(){
+  const n=AC.currentTime,st=stage();
+  while(pluckT<n+.3){pluck(STR[pk%4],pluckT);pluckT+=pk%4===3?1.6:1.15;pk++}
+  while(nextT<n+.3){
+    const m=mi%16,build=st>=2&&Math.floor(mi/16)%4===3&&m>=10,b=build?'Dha':BOLS[m],v=Math.min(1,(eng-.15)*1.5);
+    if(eng>.22){
+      tabla(b,nextT,v*(build?.75:.5));                                                   // every fourth cycle ends in a building run of Dha
+      if(st>=1&&!build)tabla(m%2?'Ta':'Tin',nextT+matra*.5,v*.2);                        // ghost notes between the beats as she heats up
+      if(st>=3&&!build)tabla('Tin',nextT+matra*.75,v*.12);
+    }
+    if(eng>.55&&Math.random()<[.3,.55,.85,1][st]&&(st>=2||m%2===0)){                     // the bansuri follows your height on the screen
+      const tg=Math.round(lvlS*9),d=Math.sign(tg-li);li=clamp(li+(Math.random()<.6?d:[-1,0,1][Math.random()*3|0]),0,9);
+      const s=SCALE[li];bansuri(SA*2*Math.pow(2,s/12),nextT,.07*Math.min(1,eng)*(.6+.6*lvlS));lastSemi=s;
+      if(st>=2&&Math.random()<.5)bansuri(SA*2*Math.pow(2,SCALE[clamp(li+1,0,9)]/12),nextT+matra*.5,.04*Math.min(1,eng));
+    }
+    bq.push([nextT,build||m===0?1:(m%4===0?.7:.4),m]);nextT+=matra;mi++;
+  }
+}
+
+/* ---------- visual layers ---------- */
+function cloth(pulse){
+  ctx.globalAlpha=.6+pulse*.3;ctx.drawImage(gc,0,0);
+  ctx.globalAlpha=1;ctx.fillStyle='#0a0305';ctx.beginPath(); // a knot whose dot is away: an empty hole in the cloth
+  const hr=(9*SC)**2;for(let i=0;i<N;i++)if((X[i]-GX[i])**2+(Y[i]-GY[i])**2>hr){ctx.moveTo(GX[i]+2.9*SC,GY[i]);ctx.arc(GX[i],GY[i],2.9*SC,0,6.2832)}
+  ctx.fill();
+}
+function ink(pulse){ // the line shows the instant you draw it; the dots take it over as they arrive
+  const a=mode==='draw'?1:mode==='stroke'?Math.max(0,1-mt*1.5):0;if(a<=0||!stroke.length)return;
+  ctx.globalAlpha=a*.5;ctx.strokeStyle=IVORY;ctx.lineWidth=1.6*SC;ctx.beginPath();stroke.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  ctx.globalAlpha=a;
+  for(let i=0;i<stroke.length;i+=2){const p=stroke[i];ctx.fillStyle=col(hash(Math.floor((i+1)/9),5)+(p.y-cy)/H*.5-t*.06+cstep);ctx.beginPath();ctx.arc(p.x,p.y,(2.6+pulse*2)*SC,0,6.2832);ctx.fill()}
+  ctx.globalAlpha=1;
+}
+function levels(pulse){ // the screen is eight rows: high up = higher, brighter beats; low down = deeper, softer beats
+  const rows=8,rh=H/rows,ar=clamp(Math.floor((1-lvlS)*rows),0,rows-1);
+  ctx.save();ctx.lineWidth=1;ctx.strokeStyle=IVORY;ctx.globalAlpha=.07;ctx.beginPath();
+  for(let r=1;r<rows;r++){ctx.moveTo(0,r*rh);ctx.lineTo(W,r*rh)}ctx.stroke();
+  ctx.globalAlpha=.05+pulse*.09;ctx.fillStyle=col((rows-ar)/rows*.8+cstep);ctx.fillRect(0,ar*rh,W,rh);   // the row you are in
+  const bx=W-24*SC,bw=8*SC,sg=rh*.6;
+  for(let r=0;r<rows;r++){
+    const lit=r>=ar,top=r===ar;ctx.globalAlpha=lit?(top?.6+pulse*.4:.75):.14;ctx.fillStyle=col((rows-r)/rows*.8+cstep);
+    const w=bw*(1+(top?pulse*.8:0));ctx.fillRect(bx-(w-bw)/2,r*rh+rh/2-sg/2,w,sg);
+  }
+  ctx.globalAlpha=1;ctx.fillStyle='#fff';ctx.textAlign='right';ctx.font='100 '+Math.max(13,15*SC)+'px "acumin-pro",sans-serif';
+  if('letterSpacing' in ctx)ctx.letterSpacing='3px';
+  const lab=(tx,ty)=>{ctx.shadowColor='#100406';ctx.shadowBlur=8;ctx.fillText(tx,bx-12*SC,ty);ctx.shadowBlur=3;ctx.fillText(tx,bx-12*SC,ty)};
+  lab('HIGH \u00b7 BRIGHT',rh*.5+4*SC);lab('LOW \u00b7 SOFT',H-rh*.5+4*SC);
+  ctx.restore();
+}
+function onBeat(b){
+  if(eng>.2)cstep+=b[1]*.03; // the colour steps forward on every beat
+  if(b[2]===0){rip0=t;samT=b[0];if(mode==='stroke'&&mt>1.2)startGather()}
+}
+
+/* ---------- main loop ---------- */
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min((now-last)/1000,.033);last=now;t+=dt;mt+=dt;act*=Math.exp(-dt*1.1);spinV*=Math.exp(-dt*.7);
+  if(mode==='stroke'&&(mt>4.6||(!AC&&mt>1.8)))startGather();
+  if(mode==='gather'&&mt>8.32){mode='hold';mt=0}                                            // two full tala cycles to form
+  if(mode==='hold'&&mt>30&&act<.05){mode='rest';mt=0;spinV=.6;placeHint(false)}  // left alone, she folds back into the cloth
+  const gp=mode==='gather'||mode==='hold';
+  const dancing=gp&&overN>10&&act>.12;                                                      // the cursor is running through her pose
+  danceE=clamp(danceE+(dancing?dt*.45*Math.min(1,act*2.2):-dt*(gp?.08:1)),0,1);             // ...and she starts to dance
+  lvlS+=(lvl-lvlS)*(1-Math.exp(-dt*6));cstep+=dt*danceE*.12;
+  matra+=((.3-.14*sm(danceE))-matra)*(1-Math.exp(-dt/1.2));                                 // the beat only quickens while you dance her
+  const phaseE=mode==='title'?.08:mode==='draw'?.25:mode==='stroke'?.55:mode==='gather'?.5+.1*sm(mt/8):mode==='rest'?.15:.6;
+  eng+=(Math.max(phaseE+.4*sm(danceE),mode==='draw'?act*.9:0)-eng)*(1-Math.exp(-dt/1.4));
+  let pulse=0,kp=0,n=0;
+  if(AC&&AC.state==='running'){
+    n=AC.currentTime;while(bq.length&&bq[0][0]<=n){lb=bq.shift();onBeat(lb)}
+    pulse=lb[1]*Math.exp(-(n-lb[0])*7)*Math.min(1,eng*1.6);kp=lb[1]*Math.exp(-(n-lb[0])*12)*Math.min(1,eng*1.6);
+    while(fq.length&&fq[0].t<=n){const f=fq.shift();pulse=Math.max(pulse,.8);
+      for(let i=0;i<N;i++){const dx=X[i]-f.x,dy=Y[i]-f.y,d=Math.hypot(dx,dy)+1;if(d<150*SC){const s=(1-d/(150*SC))*500*SC;VX[i]+=dx/d*s;VY[i]+=dy/d*s}}}
+  }
+  const loose=mode==='draw'||mode==='rest'||mode==='stroke';
+  const FA=260*SC,SP=420*SC,K=9,kk=.0026/SC,mr=190*SC,rr=(t-rip0)*750*SC,ripOn=t-rip0<3,rw=75*SC;
+  const rs=1-Math.exp(-dt*(mode==='gather'?1.2:mode==='title'?.9:2.4)),rh=1-Math.exp(-dt*(loose?.5:mode==='gather'?1.5:.9));
+  let sdSum=0,near=0;const swx=gp?Math.sin(t*3.2)*danceE*10*SC:0,swy=gp?-Math.abs(Math.sin(t*3.2))*danceE*9*SC:0;
+  for(let i=0;i<N;i++){
+    const rdy=mode==='gather'&&(mt>DL[i]*4.2||S[i]);
+    const sdT=mode==='title'||mode==='hold'?1:mode==='gather'?(rdy?1:0):(S[i]?1:0);           // pulled toward the title / the stroke / the dancer
+    SD[i]+=(sdT-SD[i])*rs;HM[i]+=((1-sdT)-HM[i])*rh;                                           // ...or back toward its own knot in the cloth
+    const sd=SD[i],hm=HM[i];sdSum+=sd;
+    let x=X[i],y=Y[i],vx=VX[i],vy=VY[i];
+    const dx=x-cx,dy=y-cy,dc=Math.hypot(dx,dy)+1;
+    const lz=(1-sd)*(1-hm)+.04,o=OM[i]*t+PH[i],orb=W2[i]*(1+pulse*1.8+(gp?danceE*2.2:act*2.5)),ks=S[i]?2.2:1;
+    let ax=(TX[i]+swx+Math.cos(o)*orb-x)*K*sd*ks+(GX[i]+Math.cos(o)*orb*.5-x)*K*.7*hm,ay=(TY[i]+swy+Math.sin(o)*orb-y)*K*sd*ks+(GY[i]+Math.sin(o)*orb*.5-y)*K*.7*hm;
+    const a=3*(Math.sin(x*kk+t*.45)+Math.cos(y*kk*1.1-t*.38))+PH[i]*.15;
+    ax+=Math.cos(a)*FA*lz+(cx-x)*.12*lz;ay+=Math.sin(a)*FA*lz+(cy-y)*.12*lz;
+    if(spinV>.02){const s=spinV*(1-sd);ax+=-dy/dc*SP*s-dx*.1*s;ay+=dx/dc*SP*s-dy*.1*s}        // dissolving dancer: chakkar
+    if(kp>.01){const s=kp*900*SC*(.35+.65*hm);ax+=dx/dc*s;ay+=dy/dc*s}                          // every beat pops the cloth outward
+    let rb=0;if(ripOn){const e=Math.abs(dc-rr);if(e<rw){rb=1-e/rw;ax+=dx/dc*rb*1800*SC;ay+=dy/dc*rb*1800*SC}}RB[i]=rb;
+    const mx=x-mouse.x,my=y-mouse.y,md=Math.hypot(mx,my)+1;if(sd>.6&&md<130*SC&&!(gp&&G[i]))near++;                                    // hover vortex around the cursor
+    if(md<mr&&!(mouse.down&&S[i])){const f=(1-md/mr)*1500*SC*(1-.7*sd);ax+=mx/md*f*.5-my/md*f*1.1;ay+=my/md*f*.5+mx/md*f*1.1}
+    const damp=Math.exp(-(.7+2*sd+1.6*hm)*dt);
+    vx=(vx+ax*dt)*damp;vy=(vy+ay*dt)*damp;VX[i]=vx;VY[i]=vy;X[i]=x+vx*dt;Y[i]=y+vy*dt;
+  }
+  const fs=sdSum/N;overN=near;
+  // dots layer: loose dots stream in a slow spiral tunnel, formed shapes stay crisp
+  tctx.globalCompositeOperation='source-over';tctx.globalAlpha=.9;
+  const zf=1+.0034*(1-fsP)*(loose?.4:1)+pulse*.004;
+  tctx.save();tctx.translate(cx,cy);tctx.rotate(.0014*(1-fsP)+act*.002);tctx.scale(zf,zf);tctx.drawImage(tc,-cx,-cy);tctx.restore();
+  tctx.globalAlpha=1;tctx.globalCompositeOperation='destination-out';tctx.fillStyle='rgba(0,0,0,'+(.1+.28*fsP)+')';tctx.fillRect(0,0,W,H);
+  tctx.globalCompositeOperation='source-over';fsP=fs;
+  const useG=mode==='gather'||mode==='hold';
+  for(let pass=0;pass<2;pass++){
+    tctx.globalAlpha=pass?.5:1;
+    for(let i=0;i<N;i++){
+      if((useG?G[i]:0)!==pass)continue;
+      const x=X[i],y=Y[i],dx=x-cx,dy=y-cy,sd=SD[i];
+      const ring=Math.hypot(dx,dy)/rM*1.1+Math.atan2(dy,dx)/6.2832*3-t*.18;                // dyed-cloth mandala while loose / at home
+      const fm=CL[i]+(TY[i]-cy)/H*.5-t*.06;                                                 // patchwork of tied clusters when formed
+      let u=ring*(1-sd)+fm*sd+cstep+HU[i]*.06+.04*Math.sin(t*3+PH[i])+RB[i]*.3+pulse*.1;     // colour never settles, steps with the beat
+      if(mouse.x>0){const m=Math.hypot(x-mouse.x,y-mouse.y);if(m<mr*1.6)u+=(1-m/(mr*1.6))*.25}
+      tctx.fillStyle=col(u);
+      tctx.beginPath();tctx.arc(x,y,R[i]*(pass?.7:1)*(1+pulse*.5+RB[i]*.9),0,6.2832);tctx.fill();
+    }
+  }
+  tctx.globalAlpha=.8;tctx.fillStyle=IVORY; // the pin-prick of undyed cloth at the centre of every tied dot
+  for(let i=0;i<N;i++){if((useG&&G[i])||R[i]<1.6*SC)continue;const r=R[i]*.4;tctx.fillRect(X[i]-r/2,Y[i]-r/2,r,r)}
+  tctx.globalAlpha=1;
+  // compose: cloth, dots, ink
+  ctx.globalAlpha=1;ctx.fillStyle=BG;ctx.fillRect(0,0,W,H);
+  cloth(pulse);ctx.drawImage(tc,0,0);ink(pulse);if(playing)levels(pulse);
+  ctx.globalAlpha=1;
+}
+
+/* ---------- interaction ---------- */
+let pmx=0,pmy=0;
+cv.addEventListener('pointermove',e=>{
+  const x=e.clientX,y=e.clientY,sp=Math.hypot(x-pmx,y-pmy);pmx=x;pmy=y;
+  const nx=x*DPR,ny=y*DPR;act=Math.min(1,act+sp/500);lvl=1-clamp(ny/H,0,1);
+  if(mouse.down&&mode==='draw'){ // fill the gaps on fast strokes so the line stays unbroken
+    let l=stroke[stroke.length-1]||{x:nx,y:ny},d=Math.hypot(nx-l.x,ny-l.y);
+    while(d>7*SC){const k=7*SC/d;const px=l.x+(nx-l.x)*k,py=l.y+(ny-l.y)*k;addPt(px,py);l=stroke[stroke.length-1];d=Math.hypot(nx-l.x,ny-l.y)}
+    drawNote(nx,ny);
+  }
+  mouse.x=nx;mouse.y=ny;
+});
+cv.addEventListener('pointerleave',()=>{document.body.classList.remove('drawing');mouse.x=mouse.y=-9e9;if(mouse.down){mouse.down=false;if(mode==='draw')endStroke()}});
+cv.addEventListener('pointerdown',e=>{
+  initAudio();if(AC&&AC.state==='suspended')AC.resume();playing=true;document.body.classList.add('drawing');lvl=1-clamp(e.clientY*DPR/H,0,1);
+  mouse.x=e.clientX*DPR;mouse.y=e.clientY*DPR;mouse.down=true;act=1;beginStroke();addPt(mouse.x,mouse.y);drawNote(mouse.x,mouse.y);
+});
+addEventListener('pointerup',()=>{document.body.classList.remove('drawing');if(mouse.down){mouse.down=false;if(mode==='draw')endStroke()}});
+addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&(e.key==='r'||e.key==='R')){e.preventDefault();goHome();return}
+  if((e.key==='m'||e.key==='M')&&!e.metaKey&&!e.ctrlKey){snd.master=!snd.master;applySound();syncUI()}
+  if(e.key==='Escape')panel.classList.remove('open');
+});
+addEventListener('resize',layout);
+if(document.fonts&&document.fonts.load)document.fonts.load('100 16px "acumin-pro"').catch(()=>{});
+
+/* ---------- interface: about / how-to window and sound panel ---------- */
+const $=q=>document.querySelector(q),panel=$('#panel');
+function showTab(n){document.querySelectorAll('.tabbtn').forEach(b=>b.classList.toggle('on',b.dataset.tab===n));document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='pg-'+n))}
+function syncUI(){
+  document.querySelectorAll('[data-inst]').forEach(b=>b.classList.toggle('on',snd[b.dataset.inst]));
+  const m=$('#master');m.classList.toggle('on',snd.master);m.textContent=snd.master?'music on':'music off';
+}
+$('#info').onclick=()=>panel.classList.toggle('open');
+$('#close').onclick=()=>panel.classList.remove('open');
+panel.addEventListener('pointerdown',e=>{if(e.target===panel)panel.classList.remove('open')});
+document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$('#sndbtn').onclick=()=>$('#snd').classList.toggle('open');
+$('#master').onclick=()=>{snd.master=!snd.master;applySound();syncUI()};
+document.querySelectorAll('[data-inst]').forEach(b=>b.onclick=()=>{snd[b.dataset.inst]=!snd[b.dataset.inst];applySound();syncUI()});
+
+layout();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
